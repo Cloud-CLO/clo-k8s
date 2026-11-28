@@ -18,7 +18,7 @@ jobs:
         (github.event.action == 'labeled' && startsWith(github.event.label.name, 'backport '))
       )
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Create backport pull request
         uses: korthout/backport-action@v5
         with:
