@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Check gofmt
@@ -56,7 +56,7 @@ jobs:
       csi_digest: ${{ steps.promote.outputs.csi_digest }}
       ca_digest: ${{ steps.promote.outputs.ca_digest }}
     steps:
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.26"
       - name: Install crane
