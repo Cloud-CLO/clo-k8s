@@ -211,8 +211,22 @@ func (c *NodeIPController) reconcileNode(ctx context.Context, node *v1.Node) err
 			return nil
 		}
 		klog.Infof("Annotation %s=true detected for node %s, ensuring external IP", AnnotationExternalIP, node.Name)
-		_, err := c.addressManager.EnsureAddressForNode(ctx, serverID, c.projectID)
-		return err
+		addrID, err := c.addressManager.EnsureAddressForNode(ctx, serverID, c.projectID)
+		if err != nil {
+			return err
+		}
+		if addrID != "" {
+			addr, err := c.addressManager.GetAddress(ctx, addrID)
+			if err != nil {
+				return err
+			}
+			if addr != nil && addr.Address != nil && *addr.Address != "" {
+				if err := c.addExternalIPToStatus(ctx, node, *addr.Address); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
 	} else {
 		// If annotation is not true, we should ensure NO managed external IP is attached.
 		if hasExternalIP {
@@ -230,6 +244,21 @@ func (c *NodeIPController) reconcileNode(ctx context.Context, node *v1.Node) err
 	}
 }
 
+func (c *NodeIPController) addExternalIPToStatus(ctx context.Context, node *v1.Node, ip string) error {
+	for _, addr := range node.Status.Addresses {
+		if addr.Type == v1.NodeExternalIP && addr.Address == ip {
+			return nil
+		}
+	}
+
+	newAddresses := append([]v1.NodeAddress{}, node.Status.Addresses...)
+	newAddresses = append(newAddresses, v1.NodeAddress{
+		Type:    v1.NodeExternalIP,
+		Address: ip,
+	})
+	return c.patchStatusAddresses(ctx, node.Name, newAddresses)
+}
+
 func (c *NodeIPController) removeExternalIPFromStatus(ctx context.Context, node *v1.Node) error {
 	newAddresses := []v1.NodeAddress{}
 	found := false
@@ -245,9 +274,13 @@ func (c *NodeIPController) removeExternalIPFromStatus(ctx context.Context, node 
 		return nil
 	}
 
+	return c.patchStatusAddresses(ctx, node.Name, newAddresses)
+}
+
+func (c *NodeIPController) patchStatusAddresses(ctx context.Context, nodeName string, addresses []v1.NodeAddress) error {
 	patchData := map[string]interface{}{
 		"status": map[string]interface{}{
-			"addresses": newAddresses,
+			"addresses": addresses,
 		},
 	}
 	patchBytes, err := json.Marshal(patchData)
@@ -255,7 +288,7 @@ func (c *NodeIPController) removeExternalIPFromStatus(ctx context.Context, node 
 		return err
 	}
 
-	_, err = c.client.CoreV1().Nodes().Patch(ctx, node.Name, types.MergePatchType, patchBytes, metav1.PatchOptions{}, "status")
+	_, err = c.client.CoreV1().Nodes().Patch(ctx, nodeName, types.MergePatchType, patchBytes, metav1.PatchOptions{}, "status")
 	return err
 }
 
