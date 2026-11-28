@@ -1,0 +1,9 @@
+build
+docs
+helm-charts
+.gemini
+.golangci.yml
+AGENTS.md
+LICENSE
+README.md
+SECURITY.md

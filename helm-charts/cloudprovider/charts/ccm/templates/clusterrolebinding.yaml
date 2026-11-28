@@ -1,0 +1,79 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "ccm.fullname" . }}
+  labels:
+    {{- include "ccm.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "ccm.fullname" . }}
+subjects:
+- kind: ServiceAccount
+  name: {{ include "ccm.serviceAccountName" . }}
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: clo-ccm-node-controller-binding
+subjects:
+  - kind: ServiceAccount
+    name: clo-external-cloud-node-controller
+    namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: system:controller:clo-node-controller
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: clo-ccm-node-lifecycle-binding
+subjects:
+  - kind: ServiceAccount
+    name: clo-external-cloud-node-lifecycle-controller
+    namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: system:controller:clo-node-lifecycle-controller
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: clo-ccm-service-controller-binding
+subjects:
+  - kind: ServiceAccount
+    name: clo-external-service-controller
+    namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: system:controller:clo-service-controller
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: clo-ccm-route-controller-binding
+subjects:
+  - kind: ServiceAccount
+    name: clo-external-route-controller
+    namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: system:controller:clo-route-controller
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: clo-ccm-node-ip-controller-binding
+subjects:
+  - kind: ServiceAccount
+    name: clo-node-ip-controller
+    namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: system:controller:clo-node-ip-controller
+  apiGroup: rbac.authorization.k8s.io

@@ -1,0 +1,43 @@
+enabled: true
+replicaCount: 1
+
+image:
+  repository: ghcr.io/cloud-clo/clo-k8s/ca
+  pullPolicy: IfNotPresent
+  tag: ""
+
+grpcConfigName: "ca-grpc-config"
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: "clo-ca"
+
+podAnnotations: {}
+
+podSecurityContext: {}
+
+securityContext: {}
+
+service:
+  type: ClusterIP
+  port: 8086
+
+resources: {}
+
+nodeSelector:
+  node-role.kubernetes.io/control-plane: ""
+
+tolerations:
+  - key: "node-role.kubernetes.io/control-plane"
+    operator: "Exists"
+    effect: "NoSchedule"
+  - key: "node-role.kubernetes.io/master"
+    operator: "Exists"
+    effect: "NoSchedule"
+
+affinity: {}

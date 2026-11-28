@@ -1,0 +1,21 @@
+apiVersion: v2
+name: cloudprovider
+description: Umbrella chart for CLO Cloud Provider (CCM, CSI, CA and Cluster Autoscaler)
+type: application
+version: 0.1.0
+appVersion: "v0.1.0"
+
+dependencies:
+  - name: ccm
+    version: 0.1.0
+    repository: "file://charts/ccm"
+  - name: csi
+    version: 0.1.0
+    repository: "file://charts/csi"
+  - name: ca
+    version: 0.1.0
+    repository: "file://charts/ca"
+  - name: cluster-autoscaler
+    version: 9.60.1
+    repository: "https://kubernetes.github.io/autoscaler"
+    condition: cluster-autoscaler.enabled

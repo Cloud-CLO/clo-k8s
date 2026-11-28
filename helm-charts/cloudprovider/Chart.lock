@@ -1,0 +1,15 @@
+dependencies:
+- name: ccm
+  repository: file://charts/ccm
+  version: 0.1.0
+- name: csi
+  repository: file://charts/csi
+  version: 0.1.0
+- name: ca
+  repository: file://charts/ca
+  version: 0.1.0
+- name: cluster-autoscaler
+  repository: https://kubernetes.github.io/autoscaler
+  version: 9.60.1
+digest: sha256:2b550e783d50ac3da1c9f39565c4996347e1af4c5b4e3bd591e8ac7518398115
+generated: "2026-11-28T13:41:42.680918706+05:00"

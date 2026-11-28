@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.grpcConfigName | default "ca-grpc-config" }}
+  namespace: kube-system
+  labels:
+    {{- include "ca.labels" . | nindent 4 }}
+data:
+  external-grpc.yaml: |
+    address: "{{ include "ca.fullname" . }}.kube-system.svc.cluster.local:{{ .Values.service.port }}"
+    tls: "none"

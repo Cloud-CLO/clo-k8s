@@ -1,0 +1,145 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      is_latest: ${{ steps.semver.outputs.is_latest }}
+      short_sha: ${{ steps.semver.outputs.short_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: semver
+        run: |
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          LATEST_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)
+          if echo "${GITHUB_REF_NAME}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' && { [ -z "$LATEST_TAG" ] || [ "$LATEST_TAG" = "${GITHUB_REF_NAME}" ]; }; then
+            echo "is_latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_latest=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted Go files found (run 'gofmt -w .'):"
+            echo "$unformatted"
+            exit 1
+          fi
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  images:
+    needs: [meta, test]
+    runs-on: ubuntu-latest
+    outputs:
+      ccm_digest: ${{ steps.promote.outputs.ccm_digest }}
+      csi_digest: ${{ steps.promote.outputs.csi_digest }}
+      ca_digest: ${{ steps.promote.outputs.ca_digest }}
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - name: Install crane
+        run: go install github.com/google/go-containerregistry/cmd/crane@latest
+      - name: Login to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | crane auth login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - id: promote
+        name: Promote tested dev-<short_sha> images
+        run: |
+          SHORT_SHA="${{ needs.meta.outputs.short_sha }}"
+          for svc in ccm csi ca; do
+            SRC="ghcr.io/cloud-clo/clo-k8s/${svc}:dev-${SHORT_SHA}"
+            if ! DIGEST=$(crane digest "${SRC}"); then
+              echo "::error::Tested dev image ${SRC} not found in GHCR. Wait for Dev Build to finish and test 0.0.0-dev.${SHORT_SHA} before tagging a release."
+              exit 1
+            fi
+            crane tag "ghcr.io/cloud-clo/clo-k8s/${svc}@${DIGEST}" "${GITHUB_REF_NAME}"
+            if [ "${{ needs.meta.outputs.is_latest }}" = "true" ]; then
+              crane tag "ghcr.io/cloud-clo/clo-k8s/${svc}@${DIGEST}" "latest"
+            fi
+            echo "${svc}_digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+          done
+
+  chart:
+    needs: [meta, test, images]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Login to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build, lint, package and push chart
+        run: |
+          CHART_VERSION="${GITHUB_REF_NAME#v}"
+          for c in ccm csi ca; do
+            sed -i "s/^appVersion:.*/appVersion: \"${GITHUB_REF_NAME}\"/" "helm-charts/cloudprovider/charts/${c}/Chart.yaml"
+          done
+          helm dependency build helm-charts/cloudprovider
+          helm lint helm-charts/cloudprovider
+          helm package helm-charts/cloudprovider --version "${CHART_VERSION}" --app-version "${GITHUB_REF_NAME}"
+          helm push "cloudprovider-${CHART_VERSION}.tgz" oci://ghcr.io/cloud-clo/clo-k8s/charts
+      - name: Generate compatibility release notes
+        run: |
+          CHART_VERSION="${GITHUB_REF_NAME#v}"
+          SHORT_SHA="${{ needs.meta.outputs.short_sha }}"
+          K8S_LIB_VER=$(awk '/k8s\.io\/api /{print $2}' go.mod)
+          K8S_MINOR=$(echo "$K8S_LIB_VER" | sed -E 's/^v0\.([0-9]+)\..*/1.\1/')
+          CLO_SDK_VER=$(awk '/github\.com\/clo-ru\/cloapi-go-client\/v3 /{print $2}' go.mod)
+          CA_CHART_VER=$(awk '/name: cluster-autoscaler/{f=1} f && /version:/{print $2; exit}' helm-charts/cloudprovider/Chart.yaml)
+          CA_IMG_TAG=$(awk '/^cluster-autoscaler:/{f=1} f && /tag:/{print $2; exit}' helm-charts/cloudprovider/values.yaml)
+          cat <<EOF > release-body.md
+          ## Compatibility Matrix
+
+          | Component | Version |
+          |---|---|
+          | Target Kubernetes | ${K8S_MINOR} (\`k8s.io/*\` ${K8S_LIB_VER}) |
+          | CLO Go SDK | \`${CLO_SDK_VER}\` |
+          | Cluster Autoscaler Chart | \`${CA_CHART_VER}\` |
+          | Cluster Autoscaler Image | \`${CA_IMG_TAG}\` |
+
+          > Looking for an older Kubernetes minor version? Install the corresponding \`vX.Y.Z-k8s<minor>\` release (for example \`--version ${CHART_VERSION}-k8s1.36\`) built from the \`release-k8s-<minor>\` branch.
+
+          ## Promoted Container Images (from \`dev-${SHORT_SHA}\`)
+
+          | Service | Tag | Digest |
+          |---|---|---|
+          | \`ccm\` | \`${GITHUB_REF_NAME}\` | \`${{ needs.images.outputs.ccm_digest }}\` |
+          | \`csi\` | \`${GITHUB_REF_NAME}\` | \`${{ needs.images.outputs.csi_digest }}\` |
+          | \`ca\` | \`${GITHUB_REF_NAME}\` | \`${{ needs.images.outputs.ca_digest }}\` |
+
+          ## Installation (Helm OCI)
+
+          \`\`\`bash
+          helm upgrade --install clo oci://ghcr.io/cloud-clo/clo-k8s/charts/cloudprovider \\
+            --version ${CHART_VERSION} \\
+            --namespace kube-system \\
+            -f values.yaml
+          \`\`\`
+          EOF
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release-body.md
+          generate_release_notes: true
+          make_latest: ${{ needs.meta.outputs.is_latest == 'true' && 'true' || 'false' }}
+          files: cloudprovider-*.tgz

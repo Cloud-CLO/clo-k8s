@@ -1,0 +1,16 @@
+.idea
+qwe.yaml
+ca-server
+ccm-bin
+csi-driver
+/main
+/ccm/main
+coverage.out
+values.dev.yaml
+*.local.yaml
+helm-charts/cloudprovider/charts/*.tgz
+.terraform/
+*.tfstate
+*.tfstate.*
+examples/terraform-ha-k8s/kubeconfig
+examples/terraform-ha-k8s/id_rsa*

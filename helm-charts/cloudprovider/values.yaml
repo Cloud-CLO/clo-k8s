@@ -1,0 +1,133 @@
+global:
+  # Cloud provider configuration shared between CCM and CSI
+  cloudConfig:
+    # Path to cloud config file in container
+    configPath: "/etc/kubernetes/cloud-config"
+    # Secret name containing cloud config
+    secretName: "cloud-config"
+    # Secret key containing cloud config
+    secretKey: "cloud.conf"
+    # clo api token
+    apiToken: ""
+    # clo api url, example https://api.clo.ru
+    apiUrl: "https://api.clo.ru"
+    # clo api timeout
+    httpTimeout: 120
+    # k8s cluster uuid
+    clusterID: ""
+    #clo project uuid
+    projectID: ""
+    # bootstrap script url
+    bootstrapUrl: "http://rep.clo.ru/recipe/k8s-1.37.sh"
+    # autoscaler image id (optional UUID override; if empty, CA resolves image by distribution and version)
+    autoscalerImageID: ""
+    # autoscaler image OS distribution and version (used when autoscalerImageID is empty)
+    autoscalerImageDistribution: "ubuntu"
+    autoscalerImageVersion: "26"
+    # control plane endpoint
+    controlPlaneEndpoint: ""
+  # Existing imagePullSecrets applied to ccm, csi and ca pods
+  # Supports both { name: "regcred" } objects and plain strings ("regcred")
+  imagePullSecrets: []
+  # Optional: create a kubernetes.io/dockerconfigjson Secret in kube-system
+  # and automatically attach it to ccm, csi and ca pods
+  imagePullSecret:
+    create: false
+    name: "clo-registry-cred"
+    registry: ""
+    username: ""
+    password: ""
+    email: ""
+
+ccm:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/cloud-clo/clo-k8s/ccm
+    pullPolicy: IfNotPresent
+    tag: ""
+  imagePullSecrets: []
+  serviceAccount:
+    create: true
+    name: "clo-ccm"
+  args:
+    cloudProvider: "clo"
+    useServiceAccountCredentials: true
+    allocateNodeCIDRs: true
+    configureCloudRoutes: false
+    clusterCIDR: "10.42.0.0/16"
+    clusterName: "my-cluster"
+
+csi:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/cloud-clo/clo-k8s/csi
+    pullPolicy: IfNotPresent
+    tag: ""
+  imagePullSecrets: []
+  serviceAccount:
+    create: true
+    name: "clo-csi"
+  storageClass:
+    create: true
+    name: clo-storage
+    reclaimPolicy: Delete
+    volumeBindingMode: Immediate
+    allowVolumeExpansion: true
+  args: {}
+
+ca:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/cloud-clo/clo-k8s/ca
+    pullPolicy: IfNotPresent
+    tag: ""
+  imagePullSecrets: []
+  grpcConfigName: "ca-grpc-config"
+  serviceAccount:
+    create: true
+    name: "clo-ca"
+  service:
+    type: ClusterIP
+    port: 8086
+
+cluster-autoscaler:
+  enabled: true
+  cloudProvider: externalgrpc
+  image:
+    tag: v1.37.0
+  autoDiscovery:
+    clusterName: my-cluster
+  priorityClassName: system-cluster-critical
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
+  tolerations:
+    - key: "node-role.kubernetes.io/control-plane"
+      operator: "Exists"
+      effect: "NoSchedule"
+    - key: "node-role.kubernetes.io/master"
+      operator: "Exists"
+      effect: "NoSchedule"
+    - key: "node.cloudprovider.kubernetes.io/uninitialized"
+      value: "true"
+      effect: "NoSchedule"
+  extraArgs:
+    v: 4
+    cloud-config: /etc/config/external-grpc.yaml
+  extraVolumes:
+    - name: grpc-config
+      configMap:
+        name: ca-grpc-config
+  extraVolumeMounts:
+    - name: grpc-config
+      mountPath: /etc/config
+      readOnly: true
+  resources:
+    limits:
+      cpu: 100m
+      memory: 300Mi
+    requests:
+      cpu: 100m
+      memory: 300Mi
