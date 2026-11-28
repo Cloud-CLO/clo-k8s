@@ -279,3 +279,32 @@ func TestEnsureLoadBalancer_Create(t *testing.T) {
 	mockClient.AssertExpectations(t)
 	mockAM.AssertExpectations(t)
 }
+
+func TestSetLoadBalancerIDAnnotation(t *testing.T) {
+	service := &v1.Service{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-service",
+			Namespace: "default",
+		},
+	}
+	kubeClient := fake.NewClientset(service.DeepCopy())
+	lbService := &loadBalancerService{
+		cloud: &cloCloud{
+			kubeClient: kubeClient,
+		},
+	}
+
+	lbService.setLoadBalancerIDAnnotation(context.Background(), service, "lb-uuid-123")
+
+	if got := service.Annotations[annotationLoadBalancerID]; got != "lb-uuid-123" {
+		t.Fatalf("expected in-memory annotation lb-uuid-123, got %q", got)
+	}
+
+	persisted, err := kubeClient.CoreV1().Services("default").Get(context.Background(), "test-service", metav1.GetOptions{})
+	if err != nil {
+		t.Fatalf("failed to get persisted service: %v", err)
+	}
+	if got := persisted.Annotations[annotationLoadBalancerID]; got != "lb-uuid-123" {
+		t.Fatalf("expected persisted annotation lb-uuid-123, got %q", got)
+	}
+}

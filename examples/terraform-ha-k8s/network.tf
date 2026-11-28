@@ -71,11 +71,13 @@ locals {
     for addr_id in local.cp_internal_address_ids : local.ip_by_id[addr_id].address
   ]
 
-  # External (public) IP of cp-1 used as SSH bastion
-  cp1_external_ip = [
-    for addr_id in data.clo_compute_instance.control_plane[0].addresses : local.ip_by_id[addr_id].address
+  # External (public) address ID and IP of cp-1 used temporarily as SSH bastion during bootstrap
+  cp1_external_address_ids = [
+    for addr_id in data.clo_compute_instance.control_plane[0].addresses : addr_id
     if !can(regex("^(10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|192\\.168\\.)", local.ip_by_id[addr_id].address))
-  ][0]
+  ]
+  cp1_external_address_id = try(local.cp1_external_address_ids[0], "")
+  cp1_external_ip         = try(local.ip_by_id[local.cp1_external_address_id].address, "")
 
   # Internal (RFC1918) and External (public) IPs of the control-plane Load Balancer
   lb_internal_ip = [

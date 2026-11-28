@@ -181,8 +181,7 @@ resource "terraform_data" "join_cp_2" {
     inline = [
       "set -euo pipefail",
       "echo 'Waiting for internal LBaaS endpoint ${local.lb_internal_ip}:6443 from cp-2...'",
-      "for i in $(seq 1 60); do if curl -sk --max-time 5 https://${local.lb_internal_ip}:6443/readyz | grep -q ok; then break; fi; sleep 5; done",
-      "curl -sk --max-time 5 https://${local.lb_internal_ip}:6443/readyz | grep -q ok",
+      "lb_ready=false; for i in $(seq 1 60); do if curl -sk --max-time 5 https://${local.lb_internal_ip}:6443/readyz | grep -q ok; then lb_ready=true; break; fi; sleep 5; done; [ \"$lb_ready\" = \"true\" ]",
       <<-EOT
       cat <<'EOF' > /root/kubeadm-join.yaml
       apiVersion: kubeadm.k8s.io/v1beta4
@@ -320,6 +319,27 @@ resource "terraform_data" "fetch_kubeconfig" {
       ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i "${local_sensitive_file.ssh_key.filename}" "root@${local.cp1_external_ip}" \
         "cat /etc/kubernetes/admin.conf" | sed "s|https://${local.lb_internal_ip}:6443|https://${local.lb_external_ip}:6443|g" > "${path.module}/kubeconfig"
       chmod 600 "${path.module}/kubeconfig"
+    EOT
+  }
+}
+
+# Step 6: Detach the temporary bastion external IP from cp-1 so only the Load Balancer remains public.
+resource "terraform_data" "detach_cp1_external_ip" {
+  depends_on = [terraform_data.fetch_kubeconfig]
+
+  provisioner "local-exec" {
+    command = <<-EOT
+      set -euo pipefail
+      if [ -z "${local.cp1_external_address_id}" ]; then
+        exit 0
+      fi
+      curl -sfS -X POST \
+        -H "Authorization: Bearer ${var.clo_api_token}" \
+        "${var.clo_api_url}/v2/addresses/${local.cp1_external_address_id}/detach" >/dev/null
+      # Best-effort delete (CLO prevents deleting IPs younger than 7 days with HTTP 422).
+      curl -sS -X DELETE \
+        -H "Authorization: Bearer ${var.clo_api_token}" \
+        "${var.clo_api_url}/v2/addresses/${local.cp1_external_address_id}" >/dev/null || true
     EOT
   }
 }

@@ -210,6 +210,19 @@ func (s *externalGrpcServer) createJoinToken(ctx context.Context) (string, error
 	}
 
 	for _, secret := range secrets.Items {
+		// Only reuse tokens that are enabled for both node authentication and cluster-info JWS signing.
+		// kubeadm creates auxiliary bootstrap tokens (e.g. for kubeadm-certs TTL) without these usages.
+		if string(secret.Data["usage-bootstrap-authentication"]) != "true" ||
+			string(secret.Data["usage-bootstrap-signing"]) != "true" {
+			continue
+		}
+
+		id := string(secret.Data["token-id"])
+		sec := string(secret.Data["token-secret"])
+		if id == "" || sec == "" {
+			continue
+		}
+
 		// Check expiration
 		expiration, ok := secret.Data["expiration"]
 		valid := false
@@ -240,8 +253,6 @@ func (s *externalGrpcServer) createJoinToken(ctx context.Context) (string, error
 				klog.Infof("Updated bootstrap token %s with extra groups", secret.Name)
 			}
 
-			id := string(secret.Data["token-id"])
-			sec := string(secret.Data["token-secret"])
 			return fmt.Sprintf("%s.%s", id, sec), nil
 		}
 	}

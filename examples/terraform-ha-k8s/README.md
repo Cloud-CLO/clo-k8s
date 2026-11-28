@@ -51,3 +51,13 @@ terraform destroy
 ```
 
 `terraform destroy` removes the compute instances, load balancer, SSH keypair, and the `k8s-project` project.
+
+## Automated End-to-End Test
+
+You can run the full automated e2e test suite (Terraform HA bootstrap, CSI volume provisioning, Cluster Autoscaler scale-up, CCM node initialization, `clo.ru/external-ip`, and `Service` `type: LoadBalancer`) from the repository root:
+
+```bash
+CLO_API_TOKEN="<your-token>" ./scripts/e2e-test.sh
+```
+
+Use `--skip-deploy` to run tests against an already provisioned cluster (`KUBECONFIG`), or `--keep-cluster` to preserve the environment after completion. Run `./scripts/e2e-test.sh --help` for all options.
