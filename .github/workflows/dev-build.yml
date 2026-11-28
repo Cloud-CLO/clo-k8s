@@ -93,6 +93,8 @@ jobs:
           for c in ccm csi ca; do
             sed -i "s/^appVersion:.*/appVersion: \"${DEV_TAG}\"/" "helm-charts/cloudprovider/charts/${c}/Chart.yaml"
           done
+          helm repo add autoscaler https://kubernetes.github.io/autoscaler
+          helm repo update
           helm dependency build helm-charts/cloudprovider
           helm lint helm-charts/cloudprovider
           helm package helm-charts/cloudprovider --version "${DEV_CHART_VERSION}" --app-version "${DEV_TAG}"

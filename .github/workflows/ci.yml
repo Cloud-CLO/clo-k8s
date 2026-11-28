@@ -52,6 +52,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
       - run: |
+          helm repo add autoscaler https://kubernetes.github.io/autoscaler
+          helm repo update
           helm dependency build helm-charts/cloudprovider
           helm lint helm-charts/cloudprovider
           helm template clo helm-charts/cloudprovider > /dev/null

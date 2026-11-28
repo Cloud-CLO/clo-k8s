@@ -45,7 +45,7 @@ func (h *KlogHandler) Handle(ctx context.Context, r slog.Record) error {
 	// slog.Record.Time is included if it's not zero.
 	// klog will add its own timestamp, but we preserve the original event time if provided.
 	if !r.Time.IsZero() {
-		sb.WriteString(fmt.Sprintf(" (time=%s)", r.Time.Format(time.RFC3339)))
+		_, _ = fmt.Fprintf(&sb, " (time=%s)", r.Time.Format(time.RFC3339))
 	}
 
 	// Collect attributes
@@ -54,7 +54,7 @@ func (h *KlogHandler) Handle(ctx context.Context, r slog.Record) error {
 
 		// Helper to format attrs
 		formatAttr := func(a slog.Attr) {
-			sb.WriteString(fmt.Sprintf("%s=%v ", a.Key, a.Value.Any()))
+			_, _ = fmt.Fprintf(&sb, "%s=%v ", a.Key, a.Value.Any())
 		}
 
 		for _, a := range h.attrs {
