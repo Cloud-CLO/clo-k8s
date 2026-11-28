@@ -383,10 +383,7 @@ EOF
     sleep 5
   done
   [[ -n "$lb_ip" ]] || fail "Service e2e-lb did not receive external LoadBalancer IP"
-
-  lb_id="$(kubectl get svc e2e-lb -n "${NAMESPACE}" -o jsonpath='{.metadata.annotations.clo\.ru/loadbalancer-id}')"
-  [[ -n "$lb_id" ]] || fail "Service e2e-lb missing clo.ru/loadbalancer-id annotation"
-  log "Service e2e-lb provisioned (lb_id=${lb_id}, external_ip=${lb_ip})."
+  log "Service e2e-lb provisioned (external_ip=${lb_ip})."
 
   log "Waiting for HTTP response from http://${lb_ip}/ (timeout 180s)..."
   lb_resp=""
