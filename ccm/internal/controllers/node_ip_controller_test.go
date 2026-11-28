@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	cloudprovider "clo-k8s/ccm/internal/cloudprovider"
+	cloapi "github.com/clo-ru/cloapi-go-client/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	v1 "k8s.io/api/core/v1"
@@ -34,6 +35,11 @@ func TestNodeIPController_ReconcileNode(t *testing.T) {
 		client := fake.NewSimpleClientset(node)
 
 		mockAM.On("EnsureAddressForNode", mock.Anything, "server-1", projectID).Return("addr-1", nil)
+		extIP := "1.2.3.4"
+		mockAM.On("GetAddress", mock.Anything, "addr-1").Return(&cloapi.AddressSchema{
+			Id:      "addr-1",
+			Address: &extIP,
+		}, nil)
 
 		c := &NodeIPController{
 			client:         client,
@@ -47,12 +53,18 @@ func TestNodeIPController_ReconcileNode(t *testing.T) {
 			t.Errorf("Unexpected error: %v", err)
 		}
 
-		// Verify finalizer was added via Patch
+		// Verify finalizer and status ExternalIP were added via Patch
 		actions := client.Actions()
 		patchAction := findPatchAction(actions, "node-1")
 		if patchAction == nil {
 			t.Errorf("Expected patch action for node-1")
 		}
+		updatedNode, err := client.CoreV1().Nodes().Get(ctx, "node-1", metav1.GetOptions{})
+		assert.NoError(t, err)
+		assert.Contains(t, updatedNode.Status.Addresses, v1.NodeAddress{
+			Type:    v1.NodeExternalIP,
+			Address: extIP,
+		})
 
 		mockAM.AssertExpectations(t)
 	})
