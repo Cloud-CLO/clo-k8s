@@ -329,7 +329,7 @@ if [[ "$SKIP_EXTERNAL_IP" == false ]]; then
   kubectl annotate node "${WORKER_NODE}" clo.ru/external-ip=true --overwrite
 
   worker_ext_ip=""
-  for _ in $(seq 1 36); do
+  for _ in $(seq 1 72); do
     worker_ext_ip="$(kubectl get node "${WORKER_NODE}" -o jsonpath='{.status.addresses[?(@.type=="ExternalIP")].address}')"
     if [[ -n "$worker_ext_ip" ]]; then
       break
@@ -342,7 +342,7 @@ if [[ "$SKIP_EXTERNAL_IP" == false ]]; then
   log "Removing clo.ru/external-ip annotation from ${WORKER_NODE} and verifying cleanup..."
   kubectl annotate node "${WORKER_NODE}" clo.ru/external-ip-
 
-  for _ in $(seq 1 36); do
+  for _ in $(seq 1 72); do
     worker_ext_ip="$(kubectl get node "${WORKER_NODE}" -o jsonpath='{.status.addresses[?(@.type=="ExternalIP")].address}')"
     if [[ -z "$worker_ext_ip" ]]; then
       break
