@@ -2,12 +2,15 @@ package cloudprovider
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
 	cloapi "github.com/clo-ru/cloapi-go-client/v3"
 	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	types "k8s.io/apimachinery/pkg/types"
 	cloudprovider "k8s.io/cloud-provider"
 	"k8s.io/klog/v2"
 )
@@ -49,6 +52,7 @@ func (lb *loadBalancerService) GetLoadBalancer(ctx context.Context, clusterName 
 			return nil, false, nil
 		}
 		lbID = existing.Id
+		lb.setLoadBalancerIDAnnotation(ctx, service, lbID)
 	}
 
 	resp, err := lb.cloud.client.LoadBalancerDetailWithResponse(ctx, lbID)
@@ -98,6 +102,7 @@ func (lb *loadBalancerService) EnsureLoadBalancer(ctx context.Context, clusterNa
 		if existing != nil {
 			lbID = existing.Id
 			klog.Infof("Found existing load balancer by name: %s, ID: %s", lbName, lbID)
+			lb.setLoadBalancerIDAnnotation(ctx, service, lbID)
 		}
 	}
 
@@ -180,6 +185,7 @@ func (lb *loadBalancerService) EnsureLoadBalancer(ctx context.Context, clusterNa
 
 	lbResultID := createResp.OK.Result.Id
 	klog.Infof("Load balancer created with ID: %s", lbResultID)
+	lb.setLoadBalancerIDAnnotation(ctx, service, lbResultID)
 
 	// Get the created load balancer details
 	detailResp, err := lb.cloud.client.LoadBalancerDetailWithResponse(ctx, lbResultID)
@@ -312,6 +318,7 @@ func (lb *loadBalancerService) EnsureLoadBalancerDeleted(ctx context.Context, cl
 		if existing != nil {
 			lbID = existing.Id
 			klog.Infof("Found existing load balancer by name: %s, ID: %s", lbName, lbID)
+			lb.setLoadBalancerIDAnnotation(ctx, service, lbID)
 		}
 	}
 
@@ -375,6 +382,47 @@ func (lb *loadBalancerService) getLoadBalancerID(service *v1.Service) string {
 		return ""
 	}
 	return service.Annotations[annotationLoadBalancerID]
+}
+
+// setLoadBalancerIDAnnotation persists the CLO load balancer UUID on the Service
+// so subsequent reconciles and deletions do not rely solely on name matching.
+func (lb *loadBalancerService) setLoadBalancerIDAnnotation(ctx context.Context, service *v1.Service, lbID string) {
+	if service == nil || lbID == "" {
+		return
+	}
+	if service.Annotations == nil {
+		service.Annotations = make(map[string]string)
+	}
+	if service.Annotations[annotationLoadBalancerID] == lbID {
+		return
+	}
+	service.Annotations[annotationLoadBalancerID] = lbID
+
+	if lb.cloud == nil || lb.cloud.kubeClient == nil {
+		return
+	}
+
+	patchBytes, err := json.Marshal(map[string]any{
+		"metadata": map[string]any{
+			"annotations": map[string]string{
+				annotationLoadBalancerID: lbID,
+			},
+		},
+	})
+	if err != nil {
+		klog.Warningf("Failed to marshal load balancer ID annotation patch for service %s/%s: %v", service.Namespace, service.Name, err)
+		return
+	}
+
+	if _, err := lb.cloud.kubeClient.CoreV1().Services(service.Namespace).Patch(
+		ctx,
+		service.Name,
+		types.MergePatchType,
+		patchBytes,
+		metav1.PatchOptions{},
+	); err != nil {
+		klog.Warningf("Failed to patch %s=%s on service %s/%s: %v", annotationLoadBalancerID, lbID, service.Namespace, service.Name, err)
+	}
 }
 
 func (lb *loadBalancerService) buildLoadBalancerStatus(ctx context.Context, balancer *cloapi.LBDetailResponseSchema) (*v1.LoadBalancerStatus, error) {
