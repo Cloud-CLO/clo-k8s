@@ -379,7 +379,7 @@ func (lb *loadBalancerService) getLoadBalancerID(service *v1.Service) string {
 
 func (lb *loadBalancerService) buildLoadBalancerStatus(ctx context.Context, balancer *cloapi.LBDetailResponseSchema) (*v1.LoadBalancerStatus, error) {
 	ingress := []v1.LoadBalancerIngress{}
-	if balancer.Addresses != nil && len(balancer.Addresses) > 0 {
+	if len(balancer.Addresses) > 0 {
 		// Fetch all addresses in the project once to avoid sequential API calls
 		allAddresses, err := lb.addressManager.ListAddresses(ctx, lb.cloud.projectID)
 		if err != nil {

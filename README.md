@@ -9,7 +9,7 @@ Kubernetes Cloud Provider integration for [CLO.ru](https://clo.ru) (targeting Ku
 | [`ccm/`](docs/ccm.md) | **Cloud Controller Manager** — node lifecycle initialization, node external IP management (`clo.ru/external-ip`), and LoadBalancer reconciliation for `type: LoadBalancer` Services. |
 | [`csi/`](docs/csi.md) | **Container Storage Interface** — dynamic provisioning, attachment, expansion, and mounting of CLO block storage volumes. |
 | [`ca/`](docs/ca.md) | **Cluster Autoscaler External gRPC Provider** — horizontal node group autoscaling on CLO. |
-| [`helm-charts/cloudprovider/`](docs/helm-chart.md) | Umbrella Helm v3 chart bundling `ccm`, `csi`, `ca`, and upstream `cluster-autoscaler` (`externalgrpc`). |
+| [`helm-charts/cloudprovider/`](docs/helm-chart.md) | Umbrella Helm v3/v4 chart bundling `ccm`, `csi`, `ca`, and upstream `cluster-autoscaler` (`externalgrpc`). |
 | [`examples/terraform-ha-k8s/`](examples/terraform-ha-k8s/README.md) | Terraform example provisioning a 3-node HA Kubernetes 1.37 cluster on CLO with LBaaS, NAT vRouter, and Kilo CNI. |
 | `build/` | Multi-stage `Dockerfile` and `Makefile` for building and deploying container images. |
 | `docs/` | Detailed component and Helm chart documentation. |

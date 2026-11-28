@@ -58,7 +58,7 @@ func NewNodeIPController(
 		),
 	}
 
-	nodeInformer.Informer().AddEventHandler(cache.ResourceEventHandlerFuncs{
+	if _, err := nodeInformer.Informer().AddEventHandler(cache.ResourceEventHandlerFuncs{
 		AddFunc: func(obj interface{}) {
 			key, err := cache.MetaNamespaceKeyFunc(obj)
 			if err == nil {
@@ -71,7 +71,9 @@ func NewNodeIPController(
 				c.queue.Add(key)
 			}
 		},
-	})
+	}); err != nil {
+		klog.Errorf("Failed to add node event handler: %v", err)
+	}
 
 	return c
 }

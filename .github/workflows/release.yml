@@ -16,7 +16,7 @@ jobs:
       is_latest: ${{ steps.semver.outputs.is_latest }}
       short_sha: ${{ steps.semver.outputs.short_sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: semver
@@ -33,8 +33,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Check gofmt
@@ -56,7 +56,7 @@ jobs:
       csi_digest: ${{ steps.promote.outputs.csi_digest }}
       ca_digest: ${{ steps.promote.outputs.ca_digest }}
     steps:
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.26"
       - name: Install crane
@@ -84,8 +84,8 @@ jobs:
     needs: [meta, test, images]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
       - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Build, lint, package and push chart
@@ -94,6 +94,8 @@ jobs:
           for c in ccm csi ca; do
             sed -i "s/^appVersion:.*/appVersion: \"${GITHUB_REF_NAME}\"/" "helm-charts/cloudprovider/charts/${c}/Chart.yaml"
           done
+          helm repo add autoscaler https://kubernetes.github.io/autoscaler
+          helm repo update
           helm dependency build helm-charts/cloudprovider
           helm lint helm-charts/cloudprovider
           helm package helm-charts/cloudprovider --version "${CHART_VERSION}" --app-version "${GITHUB_REF_NAME}"
@@ -137,7 +139,7 @@ jobs:
           \`\`\`
           EOF
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           body_path: release-body.md
           generate_release_notes: true
