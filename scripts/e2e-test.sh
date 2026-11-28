@@ -309,8 +309,8 @@ done
 [[ "$(kubectl get pvc e2e-pvc -n "${NAMESPACE}" -o jsonpath='{.status.phase}')" == "Bound" ]] || fail "PVC e2e-pvc did not reach Bound"
 log "PVC e2e-pvc is Bound."
 
-log "Waiting for Pod e2e-app to become Ready (includes CA worker provisioning & CSI attach/mount, timeout 720s)..."
-kubectl wait --for=condition=Ready pod/e2e-app -n "${NAMESPACE}" --timeout=720s
+log "Waiting for Pod e2e-app to become Ready (includes CA worker provisioning & CSI attach/mount, timeout 900s)..."
+kubectl wait --for=condition=Ready pod/e2e-app -n "${NAMESPACE}" --timeout=900s
 
 POD_NODE="$(kubectl get pod e2e-app -n "${NAMESPACE}" -o jsonpath='{.spec.nodeName}')"
 POD_CONTENT="$(kubectl exec -n "${NAMESPACE}" e2e-app -- cat /usr/share/nginx/html/index.html | tr -d '\r\n')"
