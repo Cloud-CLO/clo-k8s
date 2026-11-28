@@ -127,17 +127,6 @@ controllerManager:
   extraArgs:
     - name: cloud-provider
       value: external
-etcd:
-  local:
-    extraArgs:
-      - name: advertise-client-urls
-        value: "https://<node-internal-ip>:2379"
-      - name: initial-advertise-peer-urls
-        value: "https://<node-internal-ip>:2380"
-      - name: listen-client-urls
-        value: "https://<node-internal-ip>:2379"
-      - name: listen-peer-urls
-        value: "https://<node-internal-ip>:2380"
 networking:
   serviceSubnet: "10.43.0.0/16"
   podSubnet: "10.42.0.0/16"

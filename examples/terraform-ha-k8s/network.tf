@@ -1,7 +1,23 @@
+data "terracurl_request" "project_networks" {
+  name   = "clo-project-networks"
+  url    = "${var.clo_api_url}/v2/projects/${local.project_id}/networks"
+  method = "GET"
+
+  headers = {
+    Authorization = "Bearer ${var.clo_api_token}"
+  }
+
+  response_codes = [200]
+}
+
 resource "clo_network_vrouter" "nat" {
   project_id = local.project_id
   name       = "${var.cluster_name}-router"
   enabled    = true
+  private_networks = [
+    for net in jsondecode(data.terracurl_request.project_networks.response).result : net.id
+    if net.is_private
+  ]
 }
 
 resource "clo_network_loadbalancer" "k8s_api" {
@@ -18,6 +34,17 @@ resource "clo_network_loadbalancer" "k8s_api" {
   }
 }
 
+resource "clo_network_ip" "lb_external" {
+  project_id      = local.project_id
+  ddos_protection = false
+}
+
+resource "clo_network_ip_attach" "lb_external" {
+  address_id  = clo_network_ip.lb_external.id
+  entity_name = "loadbalancer"
+  entity_id   = clo_network_loadbalancer.k8s_api.id
+}
+
 data "clo_network_ips" "project" {
   project_id = local.project_id
 
@@ -32,11 +59,11 @@ locals {
     for ip in data.clo_network_ips.project.result : ip.id => ip
   }
 
-  # Internal (FIXED) address IDs and IPs for each control-plane node
+  # Internal (RFC1918) address IDs and IPs for each control-plane node
   cp_internal_address_ids = [
     for inst in data.clo_compute_instance.control_plane : [
       for addr_id in inst.addresses : addr_id
-      if local.ip_by_id[addr_id].type == "FIXED"
+      if can(regex("^(10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|192\\.168\\.)", local.ip_by_id[addr_id].address))
     ][0]
   ]
 
@@ -44,22 +71,19 @@ locals {
     for addr_id in local.cp_internal_address_ids : local.ip_by_id[addr_id].address
   ]
 
-  # External (FLOATING) IP of cp-1 used as SSH bastion
+  # External (public) IP of cp-1 used as SSH bastion
   cp1_external_ip = [
     for addr_id in data.clo_compute_instance.control_plane[0].addresses : local.ip_by_id[addr_id].address
-    if local.ip_by_id[addr_id].type == "FLOATING"
+    if !can(regex("^(10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|192\\.168\\.)", local.ip_by_id[addr_id].address))
   ][0]
 
-  # Internal (FIXED) and External (FLOATING) IPs of the control-plane Load Balancer
+  # Internal (RFC1918) and External (public) IPs of the control-plane Load Balancer
   lb_internal_ip = [
     for addr_id in clo_network_loadbalancer.k8s_api.addresses : local.ip_by_id[addr_id].address
-    if local.ip_by_id[addr_id].type == "FIXED"
+    if can(regex("^(10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|192\\.168\\.)", local.ip_by_id[addr_id].address))
   ][0]
 
-  lb_external_ip = [
-    for addr_id in clo_network_loadbalancer.k8s_api.addresses : local.ip_by_id[addr_id].address
-    if local.ip_by_id[addr_id].type == "FLOATING"
-  ][0]
+  lb_external_ip = clo_network_ip.lb_external.address
 }
 
 resource "clo_network_loadbalancer_rule" "k8s_api" {
@@ -69,4 +93,6 @@ resource "clo_network_loadbalancer_rule" "k8s_api" {
   address_id             = local.cp_internal_address_ids[count.index]
   external_protocol_port = 6443
   internal_protocol_port = 6443
+
+  depends_on = [clo_network_ip_attach.lb_external]
 }

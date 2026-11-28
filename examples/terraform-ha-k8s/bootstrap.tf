@@ -48,6 +48,7 @@ locals {
         [local.lb_internal_ip, local.lb_external_ip],
         local.cp_internal_ips,
         [
+          "127.0.0.1",
           "kubernetes",
           "kubernetes.default",
           "kubernetes.default.svc",
@@ -59,16 +60,6 @@ locals {
       extraArgs = [
         { name = "cloud-provider", value = "external" },
       ]
-    }
-    etcd = {
-      local = {
-        extraArgs = [
-          { name = "advertise-client-urls", value = "https://${local.cp_internal_ips[0]}:2379" },
-          { name = "initial-advertise-peer-urls", value = "https://${local.cp_internal_ips[0]}:2380" },
-          { name = "listen-client-urls", value = "https://${local.cp_internal_ips[0]}:2379" },
-          { name = "listen-peer-urls", value = "https://${local.cp_internal_ips[0]}:2380" },
-        ]
-      }
     }
     networking = {
       serviceSubnet = var.service_subnet
@@ -138,13 +129,14 @@ resource "terraform_data" "prepare_nodes" {
       "set -euo pipefail",
       "cloud-init status --wait || true",
       "while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || fuser /var/lib/apt/lists/lock >/dev/null 2>&1; do echo 'Waiting for apt lock...'; sleep 5; done",
-      "if [ ! -f /recipe_success ]; then wget -qO /root/bootstrap.sh '${var.bootstrap_script_url}' && bash /root/bootstrap.sh --cloud-provider=external; fi",
+      "if [ ! -f /recipe_success ]; then rm -f /recipe_fail /tmp/log.pipe && wget -qO /root/bootstrap.sh '${var.bootstrap_script_url}' && bash /root/bootstrap.sh --cloud-provider=external; fi",
+      "test -f /recipe_success",
       "if [ '${count.index}' -eq 0 ] && ! command -v helm >/dev/null 2>&1; then curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash; fi",
     ]
   }
 }
 
-# Step 2: Initialize the first control-plane node (cp-1) and wait for internal LBaaS readiness.
+# Step 2: Initialize the first control-plane node (cp-1).
 resource "terraform_data" "init_cp_1" {
   depends_on = [
     terraform_data.prepare_nodes,
@@ -164,11 +156,9 @@ resource "terraform_data" "init_cp_1" {
       "set -euo pipefail",
       "cat <<'EOF' > /root/kubeadm-init.yaml\n${local.kubeadm_init_yaml}---\n${local.kubeadm_cluster_yaml}---\n${local.kubelet_config_yaml}EOF",
       "if [ ! -f /etc/kubernetes/admin.conf ]; then kubeadm init --config=/root/kubeadm-init.yaml --upload-certs; fi",
-      "mkdir -p /root/.kube && cp -f /etc/kubernetes/admin.conf /root/.kube/config",
+      # Point root's local kubeconfig on cp-1 to cp-1's internal IP to avoid LBaaS hairpinning.
+      "mkdir -p /root/.kube && sed 's|https://${local.lb_internal_ip}:6443|https://${local.cp_internal_ips[0]}:6443|g' /etc/kubernetes/admin.conf > /root/.kube/config",
       "kubectl label --overwrite ns kube-system pod-security.kubernetes.io/enforce=privileged",
-      "echo 'Waiting for internal LBaaS endpoint ${local.lb_internal_ip}:6443...'",
-      "for i in $(seq 1 60); do if curl -sk --max-time 5 https://${local.lb_internal_ip}:6443/readyz | grep -q ok; then break; fi; sleep 5; done",
-      "curl -sk --max-time 5 https://${local.lb_internal_ip}:6443/readyz | grep -q ok",
     ]
   }
 }
@@ -190,6 +180,9 @@ resource "terraform_data" "join_cp_2" {
   provisioner "remote-exec" {
     inline = [
       "set -euo pipefail",
+      "echo 'Waiting for internal LBaaS endpoint ${local.lb_internal_ip}:6443 from cp-2...'",
+      "for i in $(seq 1 60); do if curl -sk --max-time 5 https://${local.lb_internal_ip}:6443/readyz | grep -q ok; then break; fi; sleep 5; done",
+      "curl -sk --max-time 5 https://${local.lb_internal_ip}:6443/readyz | grep -q ok",
       <<-EOT
       cat <<'EOF' > /root/kubeadm-join.yaml
       apiVersion: kubeadm.k8s.io/v1beta4
