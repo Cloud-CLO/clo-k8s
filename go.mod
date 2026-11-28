@@ -6,7 +6,7 @@ require (
 	github.com/clo-ru/cloapi-go-client/v3 v3.2.98
 	github.com/stretchr/testify v1.11.1
 	google.golang.org/grpc v1.82.1
-	google.golang.org/protobuf v1.36.12-0.20260120151049-f2248ac996af
+	google.golang.org/protobuf v1.37.0-rc.1
 	gopkg.in/yaml.v3 v3.0.1
 	k8s.io/api v0.37.3
 	k8s.io/apimachinery v0.37.3
