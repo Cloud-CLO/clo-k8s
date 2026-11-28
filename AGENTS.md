@@ -30,7 +30,7 @@ This document describes the structure, architecture, development workflow, and c
 * **Kubernetes:** `k8s.io/*` `v0.37.3` (targeting Kubernetes `1.37`)
 * **Cloud SDK:** `github.com/clo-ru/cloapi-go-client/v3`
 * **RPC:** gRPC & Protobuf (CSI and Cluster Autoscaler External gRPC Provider)
-* **Packaging & IaC:** Helm v3 (OCI registry `oci://ghcr.io/cloud-clo/clo-k8s/charts/cloudprovider`) and Terraform
+* **Packaging & IaC:** Helm v3/v4 (OCI registry `oci://ghcr.io/cloud-clo/clo-k8s/charts/cloudprovider`) and Terraform
 
 ## Architecture
 

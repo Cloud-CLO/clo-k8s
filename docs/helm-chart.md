@@ -1,6 +1,6 @@
 # CLO Cloud Provider Helm Chart
 
-`helm-charts/cloudprovider` is an umbrella Helm v3 chart that deploys the complete CLO Kubernetes integration stack into `kube-system`:
+`helm-charts/cloudprovider` is an umbrella Helm v3/v4 chart that deploys the complete CLO Kubernetes integration stack into `kube-system`:
 
 * `ccm` — CLO Cloud Controller Manager
 * `csi` — CLO CSI Driver (Controller + Node DaemonSet + `clo-storage` StorageClass)
