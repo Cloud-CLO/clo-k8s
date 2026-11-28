@@ -24,7 +24,7 @@ output "control_plane_internal_ips" {
 }
 
 output "cp1_bastion_ip" {
-  description = "External IP of cp-1 (SSH bastion)"
+  description = "Temporary external IP of cp-1 used during bootstrap (detached after cluster creation)"
   value       = local.cp1_external_ip
 }
 

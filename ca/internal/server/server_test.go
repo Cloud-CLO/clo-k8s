@@ -7,9 +7,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
 	"clo-k8s/ca/internal/config"
 	cloapi "github.com/clo-ru/cloapi-go-client/v3"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes/fake"
 )
 
 func TestNew(t *testing.T) {
@@ -214,6 +218,80 @@ func TestResolveAutoscalerImageID(t *testing.T) {
 				t.Fatalf("resolveAutoscalerImageID(%q, %q) = %s, want %s", tc.dist, tc.ver, id, expectedID)
 			}
 			t.Logf("resolveAutoscalerImageID(%q, %q) -> %s", tc.dist, tc.ver, id)
+		}
+	})
+}
+
+func TestGetOrCreateBootstrapToken(t *testing.T) {
+	ctx := context.Background()
+	futureExp := time.Now().Add(2 * time.Hour).UTC().Format(time.RFC3339)
+
+	t.Run("skips auxiliary token without authentication and signing usage", func(t *testing.T) {
+		auxSecret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "bootstrap-token-6rapyz",
+				Namespace: "kube-system",
+			},
+			Type: "bootstrap.kubernetes.io/token",
+			Data: map[string][]byte{
+				"token-id":          []byte("6rapyz"),
+				"token-secret":      []byte("chp6l1h8nhf9me81"),
+				"expiration":        []byte(futureExp),
+				"auth-extra-groups": []byte("system:bootstrappers:kubeadm:default-node-token"),
+				"description":       []byte("Proxy for managing TTL for the kubeadm-certs secret"),
+			},
+		}
+		validSecret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "bootstrap-token-8ce8ef",
+				Namespace: "kube-system",
+			},
+			Type: "bootstrap.kubernetes.io/token",
+			Data: map[string][]byte{
+				"token-id":                       []byte("8ce8ef"),
+				"token-secret":                   []byte("9644785f7791c710"),
+				"expiration":                     []byte(futureExp),
+				"usage-bootstrap-authentication": []byte("true"),
+				"usage-bootstrap-signing":        []byte("true"),
+				"auth-extra-groups":              []byte("system:bootstrappers:kubeadm:default-node-token"),
+			},
+		}
+
+		client := fake.NewClientset(auxSecret, validSecret)
+		srv := &externalGrpcServer{k8sClient: client}
+
+		got, err := srv.createJoinToken(ctx)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got != "8ce8ef.9644785f7791c710" {
+			t.Fatalf("expected 8ce8ef.9644785f7791c710, got %s", got)
+		}
+	})
+
+	t.Run("creates new token when only auxiliary token exists", func(t *testing.T) {
+		auxSecret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "bootstrap-token-6rapyz",
+				Namespace: "kube-system",
+			},
+			Type: "bootstrap.kubernetes.io/token",
+			Data: map[string][]byte{
+				"token-id":     []byte("6rapyz"),
+				"token-secret": []byte("chp6l1h8nhf9me81"),
+				"expiration":   []byte(futureExp),
+			},
+		}
+
+		client := fake.NewClientset(auxSecret)
+		srv := &externalGrpcServer{k8sClient: client}
+
+		got, err := srv.createJoinToken(ctx)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got == "6rapyz.chp6l1h8nhf9me81" {
+			t.Fatalf("expected newly created token, not auxiliary token %s", got)
 		}
 	})
 }
