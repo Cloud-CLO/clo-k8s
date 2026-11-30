@@ -1,13 +1,5 @@
-data "terracurl_request" "project_networks" {
-  name   = "clo-project-networks"
-  url    = "${var.clo_api_url}/v2/projects/${local.project_id}/networks"
-  method = "GET"
-
-  headers = {
-    Authorization = "Bearer ${var.clo_api_token}"
-  }
-
-  response_codes = [200]
+data "clo_project_networks" "this" {
+  project_id = local.project_id
 }
 
 resource "clo_network_vrouter" "nat" {
@@ -15,8 +7,8 @@ resource "clo_network_vrouter" "nat" {
   name       = "${var.cluster_name}-router"
   enabled    = true
   private_networks = [
-    for net in jsondecode(data.terracurl_request.project_networks.response).result : net.id
-    if net.is_private
+    for net in data.clo_project_networks.this.result : net.id
+    if net.mode == "L3"
   ]
 }
 

@@ -101,10 +101,10 @@ locals {
   })
 }
 
-# Step 1: Prepare all 3 control-plane nodes using k8s-1.37.sh.
+# Step 1: Wait for cloud-init (user_data) to finish node preparation on all 3 control-plane nodes.
 # Note: CLO instances can transition to ACTIVE before sshd/cloud-init finishes;
 # connection timeout=15m retries SSH until sshd is up, and cloud-init status --wait
-# ensures cloud-init/apt locks are settled before running the bootstrap script.
+# ensures user_data bootstrap (k8s-1.37.sh and helm on cp-1) has completed.
 resource "terraform_data" "prepare_nodes" {
   count = 3
 
@@ -117,7 +117,7 @@ resource "terraform_data" "prepare_nodes" {
   connection {
     type         = "ssh"
     user         = "root"
-    private_key  = clo_compute_keypair.k8s.private_key
+    private_key  = tls_private_key.k8s.private_key_pem
     host         = count.index == 0 ? local.cp1_external_ip : local.cp_internal_ips[count.index]
     bastion_host = count.index == 0 ? null : local.cp1_external_ip
     bastion_user = count.index == 0 ? null : "root"
@@ -128,10 +128,8 @@ resource "terraform_data" "prepare_nodes" {
     inline = [
       "set -euo pipefail",
       "cloud-init status --wait || true",
-      "while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || fuser /var/lib/apt/lists/lock >/dev/null 2>&1; do echo 'Waiting for apt lock...'; sleep 5; done",
-      "if [ ! -f /recipe_success ]; then rm -f /recipe_fail /tmp/log.pipe && wget -qO /root/bootstrap.sh '${var.bootstrap_script_url}' && bash /root/bootstrap.sh --cloud-provider=external; fi",
-      "test -f /recipe_success",
-      "if [ '${count.index}' -eq 0 ] && ! command -v helm >/dev/null 2>&1; then curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash; fi",
+      "if [ ! -f /recipe_success ]; then tail -n 100 /var/log/cloud-init-output.log || true; exit 1; fi",
+      "if [ '${count.index}' -eq 0 ] && ! command -v helm >/dev/null 2>&1; then tail -n 100 /var/log/cloud-init-output.log || true; exit 1; fi",
     ]
   }
 }
@@ -146,7 +144,7 @@ resource "terraform_data" "init_cp_1" {
   connection {
     type        = "ssh"
     user        = "root"
-    private_key = clo_compute_keypair.k8s.private_key
+    private_key = tls_private_key.k8s.private_key_pem
     host        = local.cp1_external_ip
     timeout     = "10m"
   }
@@ -170,7 +168,7 @@ resource "terraform_data" "join_cp_2" {
   connection {
     type         = "ssh"
     user         = "root"
-    private_key  = clo_compute_keypair.k8s.private_key
+    private_key  = tls_private_key.k8s.private_key_pem
     host         = local.cp_internal_ips[1]
     bastion_host = local.cp1_external_ip
     bastion_user = "root"
@@ -216,7 +214,7 @@ resource "terraform_data" "join_cp_3" {
   connection {
     type         = "ssh"
     user         = "root"
-    private_key  = clo_compute_keypair.k8s.private_key
+    private_key  = tls_private_key.k8s.private_key_pem
     host         = local.cp_internal_ips[2]
     bastion_host = local.cp1_external_ip
     bastion_user = "root"
@@ -270,7 +268,7 @@ resource "terraform_data" "install_cni_and_chart" {
   connection {
     type        = "ssh"
     user        = "root"
-    private_key = clo_compute_keypair.k8s.private_key
+    private_key = tls_private_key.k8s.private_key_pem
     host        = local.cp1_external_ip
     timeout     = "10m"
   }
