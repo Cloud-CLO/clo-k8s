@@ -47,6 +47,14 @@ jobs:
           fi
       - run: go vet ./...
       - run: go test -race ./...
+      - name: Verify Terraform chart_version matches release tag
+        run: |
+          EXPECTED_CHART_VERSION="${GITHUB_REF_NAME#v}"
+          TF_CHART_VERSION=$(awk '/^variable "chart_version"/{f=1} f && /default[[:space:]]*=/{gsub(/.*=[[:space:]]*"|".*/, ""); print; exit}' examples/terraform-ha-k8s/variables.tf)
+          if [ "${TF_CHART_VERSION}" != "${EXPECTED_CHART_VERSION}" ]; then
+            echo "::error::examples/terraform-ha-k8s/variables.tf chart_version default (${TF_CHART_VERSION}) does not match release tag (${EXPECTED_CHART_VERSION}). Update variables.tf before tagging."
+            exit 1
+          fi
 
   images:
     needs: [meta, test]
