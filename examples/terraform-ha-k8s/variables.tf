@@ -71,9 +71,9 @@ variable "chart_oci_url" {
 }
 
 variable "chart_version" {
-  description = "Helm chart version to install (e.g. 1.0.0 or 0.0.0-dev.<sha>)"
+  description = "Helm chart version to install (e.g. 1.0.1 or 0.0.0-dev.<sha>)"
   type        = string
-  default     = "1.0.0"
+  default     = "1.0.1"
 }
 
 variable "local_chart_path" {
