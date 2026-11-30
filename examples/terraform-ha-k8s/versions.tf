@@ -4,11 +4,7 @@ terraform {
   required_providers {
     clo = {
       source  = "clo-ru/clo"
-      version = "~> 2.8.0"
-    }
-    terracurl = {
-      source  = "devops-rob/terracurl"
-      version = "~> 2.0"
+      version = "~> 2.11.0"
     }
     random = {
       source  = "hashicorp/random"
@@ -18,6 +14,10 @@ terraform {
       source  = "hashicorp/local"
       version = "~> 2.5"
     }
+    tls = {
+      source  = "hashicorp/tls"
+      version = "~> 4.0"
+    }
   }
 }
 
@@ -25,5 +25,3 @@ provider "clo" {
   auth_url = var.clo_api_url
   token    = var.clo_api_token
 }
-
-provider "terracurl" {}

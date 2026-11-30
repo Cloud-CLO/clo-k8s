@@ -4,12 +4,12 @@ Ready-to-use Terraform example for provisioning an HA Kubernetes 1.37 cluster wi
 
 ## Provisioned Resources
 
-1. A new CLO project `k8s-project` via the CLO API (`terracurl_request`) and a virtual router (`clo_network_vrouter`) for outbound NAT internet access from the private network.
-2. An SSH keypair (`clo_compute_keypair`) and 3 control-plane nodes (`Ubuntu 26`, `4 vCPU / 4 GB RAM / 40 GB`). Only `cp-1` receives a public IP (SSH bastion); cluster traffic stays on the private network.
+1. A new CLO project `k8s-project` (`clo_project`) and a virtual router (`clo_network_vrouter`) for outbound NAT internet access from the private network.
+2. A locally generated SSH keypair (`tls_private_key`) injected via `cloud-init` (`user_data`), and 3 control-plane nodes (`Ubuntu 26`, `4 vCPU / 4 GB RAM / 40 GB`). Only `cp-1` receives a public IP (SSH bastion); cluster traffic stays on the private network.
 3. A LoadBalancer (`clo_network_loadbalancer`) with 3 TCP forwarding rules (`6443 -> 6443`):
    * Nodes, `cluster-autoscaler`, and `kubeadm` connect to the **internal LBaaS IP**;
    * Local `kubeconfig` is configured with the **external LBaaS IP**.
-4. Node preparation via `http://rep.clo.ru/recipe/k8s-1.37.sh --cloud-provider=external`, HA `kubeadm` initialization, Kilo CNI installation, and deployment of the `oci://ghcr.io/cloud-clo/clo-k8s/charts/cloudprovider` Helm chart.
+4. Node preparation via `user_data` (`http://rep.clo.ru/recipe/k8s-1.37.sh --cloud-provider=external`), HA `kubeadm` initialization, Kilo CNI installation, and deployment of the `oci://ghcr.io/cloud-clo/clo-k8s/charts/cloudprovider` Helm chart.
 
 ## Quick Start
 
