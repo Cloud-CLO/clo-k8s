@@ -3,7 +3,7 @@ module clo-k8s
 go 1.26.0
 
 require (
-	github.com/clo-ru/cloapi-go-client/v3 v3.2.98
+	github.com/clo-ru/cloapi-go-client/v3 v3.2.100
 	github.com/stretchr/testify v1.12.1
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
